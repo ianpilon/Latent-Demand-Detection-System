@@ -33,9 +33,16 @@ The intelligence lives in the prompts, data flow, and orchestration logic — no
 - **Human-in-the-loop** — The system doesn't replace your judgment. It aims your empathy and points you toward the right conversations.
 - **Start simple** — Minimum viable version: 1 collector, SQLite signal store, the analyst agent, and a brief sent to your email.
 
-## Getting Started
+## Documentation
 
-The `agent-architecture.html` file contains the full visual architecture documentation. Open it in any browser to explore the layered design, signal schemas, prompt templates, and example outputs.
+This repo provides two versions of the architecture documentation — same content, different audiences:
+
+| File | Audience | Description |
+|------|----------|-------------|
+| [`agent-architecture.html`](agent-architecture.html) | Humans | Visual, styled page with color-coded layers, card layouts, and typographic hierarchy. Designed to be read in a browser. |
+| [`agent-architecture-llm.html`](agent-architecture-llm.html) | AI Agents | Structured, monospace page using YAML-style key-value blocks. Embeds the full architecture as JSON-LD in `<script type="application/ld+json">`. Designed for LLM agents to fetch, parse, and reason over. Humans can still read it. |
+
+The human page includes a `<link rel="alternate">` pointing to the agent version, so agents discovering one can find the other.
 
 ## License
 

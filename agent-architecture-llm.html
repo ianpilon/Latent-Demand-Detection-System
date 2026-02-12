@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Latent Demand Detection System — Agent-Readable Architecture</title>
+<meta name="description" content="Machine-optimized architecture specification for the Latent Demand Detection System. Structured for LLM agent consumption.">
+<meta name="robots" content="index, follow">
+<link rel="alternate" href="agent-architecture.html" type="text/html" title="Human-readable version">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Latent Demand Detection System",
+  "description": "A model-agnostic multi-agent architecture for sensing invisible market pressure — detecting unmet needs through frustration signals, workarounds, failed products, and behavioral shifts.",
+  "applicationCategory": "Market Intelligence",
+  "operatingSystem": "Any",
+  "softwareRequirements": "Any LLM with text-in/text-out interface (Claude, GPT, Llama, Mistral, etc.)",
+  "architecture": {
+    "@type": "CreativeWork",
+    "name": "Multi-Agent Pipeline Architecture",
+    "abstract": "Six-layer pipeline: Data Sources → Collector Agents → Signal Store → Analyst Agent → Synthesizer Agent → Human Feedback Loop. Each agent calls a generic llm_call(prompt, context) function routable to any LLM provider.",
+    "layers": [
+      {
+        "layerNumber": 0,
+        "name": "Data Sources",
+        "requiresLLM": false,
+        "purpose": "Raw input ingestion via scrapers, RSS readers, API calls, and cron jobs.",
+        "sources": [
+          "Reddit / forums",
+          "Twitter / X",
+          "Product review sites",
+          "App Store reviews",
+          "Hacker News",
+          "Industry newsletters",
+          "Patent filings",
+          "Regulatory feeds",
+          "Kickstarter / crowdfunding",
+          "Job postings",
+          "Google Trends",
+          "News APIs",
+          "GitHub trending",
+          "Customer interviews (manual input)"
+        ],
+        "outputFormat": "Raw text and structured data"
+      },
+      {
+        "layerNumber": 1,
+        "name": "Collector Agents",
+        "nickname": "Eyes and Ears",
+        "requiresLLM": true,
+        "purpose": "Extract structured signals from raw data. Each answers: Is there friction, frustration, a workaround, or a complaint here?",
+        "agents": [
+          {
+            "name": "Frustration Scanner",
+            "input": "Social posts, reviews, forum threads",
+            "logic": "Classify text as complaint / workaround / wish / neutral. Extract the underlying need.",
+            "outputSchema": {"signal": "string:workaround|complaint|wish", "need": "string", "source": "string", "intensity": "float:0-1"},
+            "modelRequirement": "Small / local model sufficient"
+          },
+          {
+            "name": "Failure Tracker",
+            "input": "Product launches, Kickstarter projects, app store removals, shutdown announcements",
+            "logic": "Identify products that failed despite addressing a real need. Determine what they got wrong.",
+            "outputSchema": {"signal": "string:failed_attempt", "domain": "string", "reason": "string", "need_validated": "boolean"},
+            "modelRequirement": "Moderate reasoning needed"
+          },
+          {
+            "name": "Environment Shift Monitor",
+            "input": "Regulatory changes, tech infrastructure updates, cost shifts, cultural trends",
+            "logic": "Detect when a constraint is being removed that previously blocked demand.",
+            "outputSchema": {"signal": "string:constraint_removed", "description": "string", "affected_domains": "string[]"},
+            "modelRequirement": "Moderate reasoning needed"
+          },
+          {
+            "name": "Trend Spotter",
+            "input": "Google Trends, search volume, job postings, GitHub activity, keyword frequency",
+            "logic": "Detect rising interest or behavioral shifts. Not what people say — what they search for and do.",
+            "outputSchema": {"signal": "string:rising_behavior", "pattern": "string", "domains": "string[]"},
+            "modelRequirement": "Mostly rule-based + small LLM"
+          }
+        ],
+        "outputFormat": "Structured signal objects"
+      },
+      {
+        "layerNumber": 2,
+        "name": "Signal Store",
+        "nickname": "Memory",
+        "requiresLLM": false,
+        "purpose": "Persistent storage for all detected signals. Timestamped, domain-tagged, intensity-scored.",
+        "implementation": "SQLite, PostgreSQL, or JSON files",
+        "signalSchema": {
+          "id": "unique identifier",
+          "timestamp": "ISO 8601 datetime",
+          "source": "string — origin platform or URL",
+          "type": "enum: frustration | workaround | failed_product | constraint_shift | rising_behavior",
+          "domain": "string[] — e.g. ['fintech', 'health', 'productivity']",
+          "description": "string — plain language summary",
+          "intensity": "float: 0.0–1.0",
+          "raw_data": "string — link or snippet of original source"
+        }
+      },
+      {
+        "layerNumber": 3,
+        "name": "Analyst Agent",
+        "nickname": "Pattern Finder",
+        "requiresLLM": true,
+        "purpose": "Identify convergence — multiple independent signals pointing at the same unmet need. A single complaint is noise. Three different signal types pointing at the same domain is pressure.",
+        "agents": [
+          {
+            "name": "Convergence Analyst",
+            "input": "All signals from past N days, grouped by domain",
+            "schedule": "Daily or weekly",
+            "promptTemplate": "You are analyzing signals of latent market demand.\n\nHere are the signals detected in the past 14 days:\n{signals}\n\nYour task:\n1. Group signals that point at the SAME underlying human need\n2. For each cluster, assess:\n   - What is the core unmet need?\n   - How many independent signal types converge? (more = stronger)\n   - Is there evidence of a constraint being removed? (timing matters)\n   - How intense is the pressure? (score 0-1)\n3. Only surface clusters with 3+ independent signals\n4. For each, state what you are UNCERTAIN about\n\nOutput as structured JSON.",
+            "outputFormat": "JSON array of pressure clusters with confidence scores",
+            "modelRequirement": "Strongest available model — reasoning quality is critical here"
+          }
+        ]
+      },
+      {
+        "layerNumber": 4,
+        "name": "Synthesizer Agent",
+        "nickname": "Briefing Writer",
+        "requiresLLM": true,
+        "purpose": "Translate analyst output into actionable briefs with confidence scores and suggested next steps.",
+        "agents": [
+          {
+            "name": "Brief Generator",
+            "input": "Pressure clusters from Analyst Agent",
+            "outputFormat": "Structured brief with sections: HIGH PRESSURE / MEDIUM PRESSURE / WATCHING",
+            "outputSchema": {
+              "entries": [{
+                "severity": "enum: high | medium | watching",
+                "domain": "string",
+                "signalCount": "integer",
+                "signalTypes": "string[]",
+                "coreNeed": "string",
+                "contextualFactors": "string[] — e.g. dam weakening events, failed predecessors",
+                "suggestedAction": "string — concrete next step for human",
+                "confidence": "float: 0.0–1.0",
+                "uncertainty": "string — what remains unknown"
+              }]
+            },
+            "delivery": "Email, Slack, dashboard, or API endpoint"
+          }
+        ]
+      },
+      {
+        "layerNumber": 5,
+        "name": "Human Feedback Loop",
+        "nickname": "Empathy and Judgment",
+        "requiresLLM": false,
+        "purpose": "Human reads the brief, investigates promising signals, talks to real people, and feeds learnings back into the system.",
+        "feedbackTypes": [
+          {
+            "type": "Signal Validation",
+            "description": "Confirm or reject a pressure cluster based on real conversations.",
+            "effect": "Adjusts signal weights, domain priorities, and analyst prompt context."
+          },
+          {
+            "type": "Manual Signal Injection",
+            "description": "Add first-person qualitative insights from interviews or observations as first-class signals in the store.",
+            "effect": "One deep conversation can outweigh 1000 scraped data points."
+          }
+        ]
+      }
+    ],
+    "designPrinciples": [
+      {
+        "name": "LLM as Swappable Engine",
+        "description": "Every agent calls a generic llm_call(system_prompt, user_message, model_config) function. model_config points to any API endpoint. Swap models by changing config, not code."
+      },
+      {
+        "name": "Convergence Over Volume",
+        "description": "Single signals are noise. Three or more independent signal types converging on the same domain indicate real pressure."
+      },
+      {
+        "name": "Human-in-the-Loop",
+        "description": "The system does not replace human judgment. It aims human empathy toward the right conversations."
+      },
+      {
+        "name": "Start Simple, Scale Later",
+        "description": "MVP: 1 collector (Reddit + HN), SQLite signal store, analyst agent, email brief. Add collectors and refine prompts over time."
+      }
+    ],
+    "dataFlowSummary": "Data Sources → [raw text] → Collector Agents → [structured signals] → Signal Store → [accumulated signals] → Analyst Agent → [pressure clusters] → Synthesizer Agent → [actionable brief] → Human → [feedback] → Signal Store"
+  }
+}
+</script>
+
+<style>
+  body {
+    font-family: 'Courier New', Courier, monospace;
+    background: #fdfdfd;
+    color: #1a1a1a;
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 32px 20px;
+    line-height: 1.7;
+    font-size: 14px;
+  }
+  h1 { font-size: 1.2rem; font-weight: bold; margin-bottom: 4px; }
+  .meta { color: #666; margin-bottom: 32px; }
+  .meta a { color: #555; }
+  section { margin-bottom: 28px; }
+  h2 { font-size: 1rem; font-weight: bold; border-bottom: 1px solid #ddd; padding-bottom: 4px; margin-bottom: 12px; }
+  h3 { font-size: 0.9rem; font-weight: bold; margin: 16px 0 8px 0; }
+  pre {
+    background: #f6f6f4;
+    border: 1px solid #e0e0dc;
+    border-radius: 4px;
+    padding: 16px;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .kv { margin-left: 16px; }
+  .kv dt { font-weight: bold; float: left; clear: left; margin-right: 8px; }
+  .kv dt::after { content: ":"; }
+  .kv dd { margin-bottom: 4px; }
+  ul { margin-left: 20px; margin-bottom: 8px; }
+  li { margin-bottom: 2px; }
+</style>
+</head>
+<body>
+
+<h1>Latent Demand Detection System</h1>
+<p class="meta">
+  Agent-readable architecture specification<br>
+  Format: structured for LLM consumption | <a href="agent-architecture.html">View human-readable version</a><br>
+  Note: Full structured data is embedded in this page as JSON-LD (view source or parse &lt;script type="application/ld+json"&gt;)
+</p>
+
+<section>
+<h2>SYSTEM OVERVIEW</h2>
+<pre>
+system_name: Latent Demand Detection System
+type: multi-agent pipeline
+purpose: Detect unmet market needs by sensing frustration, workarounds, failed products, and behavioral shifts
+model_dependency: None — model-agnostic. Every agent calls llm_call(prompt, context) routable to any LLM.
+layer_count: 6 (numbered 0–5)
+data_flow: Data Sources → Collector Agents → Signal Store → Analyst Agent → Synthesizer Agent → Human Feedback Loop
+</pre>
+</section>
+
+<section>
+<h2>LAYER 0 — DATA SOURCES</h2>
+<pre>
+requires_llm: false
+purpose: Raw input ingestion via scrapers, RSS, APIs, cron jobs
+
+sources:
+  - Reddit / forums
+  - Twitter / X
+  - Product review sites
+  - App Store reviews
+  - Hacker News
+  - Industry newsletters
+  - Patent filings
+  - Regulatory feeds
+  - Kickstarter / crowdfunding
+  - Job postings
+  - Google Trends
+  - News APIs
+  - GitHub trending
+  - Customer interviews (manual input)
+
+output: raw text, structured data
+</pre>
+</section>
+
+<section>
+<h2>LAYER 1 — COLLECTOR AGENTS ("Eyes and Ears")</h2>
+<pre>
+requires_llm: true
+purpose: Extract structured signals from raw data
+core_question: "Is there friction, frustration, a workaround, or a complaint here?"
+agent_count: 4
+</pre>
+
+<h3>Agent: Frustration Scanner</h3>
+<pre>
+input: Social posts, reviews, forum threads
+logic: Classify text as complaint / workaround / wish / neutral. Extract underlying need.
+model_requirement: Small / local model sufficient
+output_schema:
+  signal: string (workaround | complaint | wish)
+  need: string
+  source: string
+  intensity: float 0.0–1.0
+</pre>
+
+<h3>Agent: Failure Tracker</h3>
+<pre>
+input: Product launches, Kickstarter projects, app store removals, shutdown announcements
+logic: Identify products that failed despite addressing a real need. Determine what went wrong.
+model_requirement: Moderate reasoning
+output_schema:
+  signal: "failed_attempt"
+  domain: string
+  reason: string
+  need_validated: boolean
+</pre>
+
+<h3>Agent: Environment Shift Monitor</h3>
+<pre>
+input: Regulatory changes, tech infrastructure updates, cost shifts, cultural trends
+logic: Detect when a constraint is being removed that previously blocked demand.
+model_requirement: Moderate reasoning
+output_schema:
+  signal: "constraint_removed"
+  description: string
+  affected_domains: string[]
+</pre>
+
+<h3>Agent: Trend Spotter</h3>
+<pre>
+input: Google Trends, search volume, job postings, GitHub activity, keyword frequency
+logic: Detect rising interest or behavioral shifts — not what people say, what they search and do.
+model_requirement: Mostly rule-based + small LLM
+output_schema:
+  signal: "rising_behavior"
+  pattern: string
+  domains: string[]
+</pre>
+</section>
+
+<section>
+<h2>LAYER 2 — SIGNAL STORE ("Memory")</h2>
+<pre>
+requires_llm: false
+purpose: Persistent storage for all detected signals
+implementation: SQLite, PostgreSQL, or JSON files
+
+signal_schema:
+  id: unique identifier
+  timestamp: ISO 8601 datetime
+  source: string — origin platform or URL
+  type: enum [frustration, workaround, failed_product, constraint_shift, rising_behavior]
+  domain: string[] — e.g. ["fintech", "health", "productivity"]
+  description: string — plain language summary
+  intensity: float 0.0–1.0
+  raw_data: string — link or snippet of original source
+</pre>
+</section>
+
+<section>
+<h2>LAYER 3 — ANALYST AGENT ("Pattern Finder")</h2>
+<pre>
+requires_llm: true
+purpose: Identify convergence — multiple independent signals pointing at the same unmet need
+key_principle: A single complaint is noise. 3+ different signal types in the same domain = pressure.
+schedule: Daily or weekly
+model_requirement: Strongest available model — reasoning quality is critical
+</pre>
+
+<h3>Agent: Convergence Analyst</h3>
+<pre>
+input: All signals from past N days, grouped by domain
+
+prompt_template: |
+  You are analyzing signals of latent market demand.
+
+  Here are the signals detected in the past 14 days:
+  {signals}
+
+  Your task:
+  1. Group signals that point at the SAME underlying human need
+  2. For each cluster, assess:
+     - What is the core unmet need?
+     - How many independent signal types converge? (more = stronger)
+     - Is there evidence of a constraint being removed? (timing matters)
+     - How intense is the pressure? (score 0-1)
+  3. Only surface clusters with 3+ independent signals
+  4. For each, state what you are UNCERTAIN about
+
+  Output as structured JSON.
+
+output: JSON array of pressure clusters with confidence scores
+</pre>
+</section>
+
+<section>
+<h2>LAYER 4 — SYNTHESIZER AGENT ("Briefing Writer")</h2>
+<pre>
+requires_llm: true
+purpose: Translate analyst output into actionable briefs
+delivery: Email, Slack, dashboard, or API endpoint
+</pre>
+
+<h3>Agent: Brief Generator</h3>
+<pre>
+input: Pressure clusters from Analyst Agent
+
+output_schema:
+  entries: array of
+    severity: enum [high, medium, watching]
+    domain: string
+    signal_count: integer
+    signal_types: string[]
+    core_need: string
+    contextual_factors: string[] — e.g. dam weakening events, failed predecessors
+    suggested_action: string — concrete next step for human
+    confidence: float 0.0–1.0
+    uncertainty: string — what remains unknown
+
+output_example: |
+  WEEKLY PRESSURE BRIEF — Jan 27, 2025
+
+  [HIGH] Home energy management
+    signals: 5 (frustration + rising search + failed product + regulation shift)
+    core_need: Homeowners want to optimize energy costs but tools are too complex
+    dam_weakening: New smart meter API regulations in EU (Jan 15)
+    failed_attempt: "EnergyBuddy" shut down Dec 2024 — good idea, terrible UX
+    suggested_action: Talk to 5 homeowners who tried EnergyBuddy. Why did they churn?
+    confidence: 0.75
+    uncertainty: Unclear if need is strong outside EU
+
+  [MEDIUM] Freelancer tax prep
+    signals: 3 (workaround + frustration + rising behavior)
+    core_need: Freelancers cobbling together spreadsheets for quarterly taxes
+    suggested_action: Lurk in r/freelance for a week, then interview 3 people
+    confidence: 0.55
+    uncertainty: Many competitors already — is the gap real?
+
+  [WATCHING] Emerging signals not yet clustered
+</pre>
+</section>
+
+<section>
+<h2>LAYER 5 — HUMAN FEEDBACK LOOP ("Empathy and Judgment")</h2>
+<pre>
+requires_llm: false
+purpose: Human reads brief, investigates, talks to real people, feeds learnings back
+
+feedback_types:
+  - type: Signal Validation
+    description: Confirm or reject a pressure cluster based on real conversations
+    effect: Adjusts signal weights, domain priorities, analyst prompt context
+
+  - type: Manual Signal Injection
+    description: Add qualitative insights from interviews as first-class signals in the store
+    effect: One deep conversation can outweigh 1000 scraped data points
+</pre>
+</section>
+
+<section>
+<h2>DESIGN PRINCIPLES</h2>
+<pre>
+1. llm_as_swappable_engine:
+   Every agent calls llm_call(system_prompt, user_message, model_config).
+   model_config points to any API endpoint (Anthropic, OpenAI, Ollama, etc.).
+   Swap models by changing config, not code.
+   Collectors can use small/cheap models. Analyst benefits from strongest reasoning.
+
+2. convergence_over_volume:
+   Single signals are noise.
+   3+ independent signal types converging on the same domain = real pressure.
+
+3. human_in_the_loop:
+   The system does not replace judgment.
+   It aims human empathy toward the right conversations.
+
+4. start_simple_scale_later:
+   MVP: 1 collector (Reddit + HN), SQLite, analyst agent, email brief.
+   Scale: Add collectors, refine prompts, add dashboard, tune model allocation.
+</pre>
+</section>
+
+<section>
+<h2>IMPLEMENTATION QUICKSTART</h2>
+<pre>
+minimum_viable_system:
+  components:
+    - 1 collector agent (Reddit + Hacker News scraper)
+    - Signal store (SQLite)
+    - Analyst agent (Convergence Analyst)
+    - Brief delivery (email)
+  estimated_complexity: Weekend project
+
+llm_abstraction:
+  function: llm_call(system_prompt, user_message, model_config)
+  model_config: Points to API endpoint — Anthropic, OpenAI, local Ollama, etc.
+  pattern: Every agent calls this same function. Swap models by changing config.
+
+orchestration:
+  method: Cron jobs (no complex agent frameworks needed initially)
+  collector_schedule: Hourly or daily
+  analyst_schedule: Daily or weekly
+</pre>
+</section>
+
+</body>
+</html>
