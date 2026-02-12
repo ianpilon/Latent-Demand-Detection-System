@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Latent Demand Detection — Agent Architecture</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { 
+    font-family: 'Georgia', serif; 
+    background: #faf9f6; 
+    color: #2a2a2a; 
+    padding: 40px 20px;
+    line-height: 1.6;
+  }
+  .container { max-width: 900px; margin: 0 auto; }
+  h1 { font-size: 1.8rem; font-weight: 400; margin-bottom: 8px; letter-spacing: -0.5px; }
+  .subtitle { font-size: 0.95rem; color: #777; margin-bottom: 48px; font-style: italic; }
+  .layer { margin-bottom: 40px; position: relative; }
+  .layer-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .layer-number { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.85rem; font-weight: 600; flex-shrink: 0; }
+  .layer-title { font-size: 1.15rem; font-weight: 600; letter-spacing: -0.3px; }
+  .layer-desc { font-size: 0.9rem; color: #555; margin-left: 44px; margin-bottom: 16px; max-width: 600px; }
+  .agents-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-left: 44px; }
+  .agent-card { border: 1px solid #ddd; border-radius: 8px; padding: 16px; background: #fff; }
+  .agent-name { font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+  .agent-icon { font-size: 1rem; }
+  .agent-detail { font-size: 0.8rem; color: #666; margin-bottom: 4px; }
+  .agent-detail strong { color: #444; }
+  .flow-arrow { display: flex; justify-content: center; margin: 20px 0; color: #bbb; font-size: 1.5rem; }
+  .l1 .layer-number { background: #e8f0fe; color: #1a56db; }
+  .l1 .agent-card { border-left: 3px solid #1a56db; }
+  .l2 .layer-number { background: #fef3e2; color: #b45309; }
+  .l2 .agent-card { border-left: 3px solid #b45309; }
+  .l3 .layer-number { background: #e8fbe8; color: #15803d; }
+  .l3 .agent-card { border-left: 3px solid #15803d; }
+  .l4 .layer-number { background: #f3e8fe; color: #7c3aed; }
+  .l4 .agent-card { border-left: 3px solid #7c3aed; }
+  .l5 .layer-number { background: #fee8e8; color: #dc2626; }
+  .l5 .agent-card { border-left: 3px solid #dc2626; }
+  .principle-box { border: 2px dashed #ccc; border-radius: 10px; padding: 24px; margin: 40px 0; background: #fefefe; }
+  .principle-box h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 12px; }
+  .principle-box p { font-size: 0.85rem; color: #555; margin-bottom: 8px; }
+  .sources-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-left: 44px; }
+  .source-tag { font-size: 0.75rem; padding: 4px 10px; border-radius: 20px; background: #f0f0f0; color: #555; }
+  .logic-block { background: #f8f8f5; border: 1px solid #e0e0d8; border-radius: 8px; padding: 20px; margin-left: 44px; font-family: 'Courier New', monospace; font-size: 0.78rem; color: #444; line-height: 1.8; white-space: pre-wrap; overflow-x: auto; }
+  .prompt-block { margin-top: 8px; font-family: 'Courier New', monospace; font-size: 0.75rem; background: #f8f8f5; padding: 12px; border-radius: 4px; line-height: 1.7; white-space: pre-wrap; }
+  .divider { border: none; border-top: 1px solid #e8e8e4; margin: 48px 0; }
+  .footer-note { font-size: 0.8rem; color: #999; text-align: center; margin-top: 48px; font-style: italic; }
+  .full-width { grid-column: 1 / -1; max-width: 100%; }
+  code { background: #f0f0ec; padding: 2px 6px; border-radius: 3px; font-size: 0.85em; }
+</style>
+</head>
+<body>
+<div class="container">
+
+<h1>Latent Demand Detection System</h1>
+<p class="subtitle">A model-agnostic multi-agent architecture for sensing invisible market pressure</p>
+
+<div class="principle-box">
+  <h3>Core Design Principle: LLM as a Swappable Engine</h3>
+  <p>Every agent below calls a generic <code>llm_call(prompt, context)</code> function. This function routes to whatever model you configure — Claude API, OpenAI API, a local Llama/Mistral instance via Ollama, or anything with a text-in/text-out interface. The intelligence lives in the prompts, the data flow, and the orchestration logic — not in any specific model.</p>
+  <p>Collector agents can often run on smaller/cheaper/local models. The analyst and synthesizer benefit from stronger reasoning and can use a more capable model. Mix and match.</p>
+</div>
+
+<hr class="divider">
+
+<!-- LAYER 0 -->
+<div class="layer l1">
+  <div class="layer-header">
+    <div class="layer-number">0</div>
+    <div class="layer-title">Data Sources (no LLM needed)</div>
+  </div>
+  <p class="layer-desc">Raw inputs. Fetched by simple scripts, scrapers, RSS readers, and API calls. No intelligence required — just plumbing. Runs on cron jobs or webhooks.</p>
+  <div class="sources-strip">
+    <span class="source-tag">Reddit / forums</span>
+    <span class="source-tag">Twitter / X</span>
+    <span class="source-tag">Product review sites</span>
+    <span class="source-tag">App Store reviews</span>
+    <span class="source-tag">Hacker News</span>
+    <span class="source-tag">Industry newsletters</span>
+    <span class="source-tag">Patent filings</span>
+    <span class="source-tag">Regulatory feeds</span>
+    <span class="source-tag">Kickstarter / crowdfunding</span>
+    <span class="source-tag">Job postings</span>
+    <span class="source-tag">Google Trends</span>
+    <span class="source-tag">News APIs</span>
+    <span class="source-tag">GitHub trending</span>
+    <span class="source-tag">Your own customer interviews</span>
+  </div>
+</div>
+
+<div class="flow-arrow">&#8595; raw text, structured data &#8595;</div>
+
+<!-- LAYER 1 -->
+<div class="layer l1">
+  <div class="layer-header">
+    <div class="layer-number">1</div>
+    <div class="layer-title">Collector Agents — "Eyes and Ears"</div>
+  </div>
+  <p class="layer-desc">Each collector is specialized for a signal type. They read raw data and extract structured signals. They answer one question: <em>"Is there friction, frustration, a workaround, or a complaint here?"</em></p>
+  <div class="agents-grid">
+    <div class="agent-card">
+      <div class="agent-name"><span class="agent-icon">&#128066;</span> Frustration Scanner</div>
+      <div class="agent-detail"><strong>Input:</strong> Social posts, reviews, forum threads</div>
+      <div class="agent-detail"><strong>Logic:</strong> Classify text as complaint / workaround / wish / neutral. Extract the underlying need.</div>
+      <div class="agent-detail"><strong>Output:</strong> { signal: "workaround", need: "people emailing files to themselves", source: "r/productivity", intensity: 0.7 }</div>
+      <div class="agent-detail"><strong>Model:</strong> Can run on small local model</div>
+    </div>
+    <div class="agent-card">
+      <div class="agent-name"><span class="agent-icon">&#128128;</span> Failure Tracker</div>
+      <div class="agent-detail"><strong>Input:</strong> Product launches, Kickstarter projects, app store removals, shutdown announcements</div>
+      <div class="agent-detail"><strong>Logic:</strong> Identify products that failed despite addressing a real need. What did they get wrong?</div>
+      <div class="agent-detail"><strong>Output:</strong> { signal: "failed_attempt", domain: "meal planning", reason: "too complex UX", need_validated: true }</div>
+      <div class="agent-detail"><strong>Model:</strong> Needs moderate reasoning</div>
+    </div>
+    <div class="agent-card">
+      <div class="agent-name"><span class="agent-icon">&#127754;</span> Environment Shift Monitor</div>
+      <div class="agent-detail"><strong>Input:</strong> Regulatory changes, tech infrastructure updates, cost shifts, cultural trends</div>
+      <div class="agent-detail"><strong>Logic:</strong> Detect when a "dam" is weakening — a constraint being removed that previously blocked demand.</div>
+      <div class="agent-detail"><strong>Output:</strong> { signal: "constraint_removed", description: "EU regulation now allows X", affected_domains: ["fintech", "health"] }</div>
+      <div class="agent-detail"><strong>Model:</strong> Needs moderate reasoning</div>
+    </div>
+    <div class="agent-card">
+      <div class="agent-name"><span class="agent-icon">&#128200;</span> Trend Spotter</div>
+      <div class="agent-detail"><strong>Input:</strong> Google Trends, search volume, job postings, GitHub activity, keyword frequency</div>
+      <div class="agent-detail"><strong>Logic:</strong> Detect rising interest or behavioral shifts. Not what people say — what they search for and do.</div>
+      <div class="agent-detail"><strong>Output:</strong> { signal: "rising_behavior", pattern: "searches for DIY solar up 300% in 6 months", domains: ["energy", "home"] }</div>
+      <div class="agent-detail"><strong>Model:</strong> Can be mostly rule-based + small LLM</div>
+    </div>
+  </div>
+</div>
+
+<div class="flow-arrow">&#8595; structured signals &#8595;</div>
+
+<!-- LAYER 2 -->
+<div class="layer l2">
+  <div class="layer-header">
+    <div class="layer-number">2</div>
+    <div class="layer-title">Signal Store — "Memory"</div>
+  </div>
+  <p class="layer-desc">All signals land in a simple database (SQLite, Postgres, even JSON files). Each signal is timestamped, tagged by domain, and scored by intensity. This is the system's memory. No LLM needed.</p>
+  <div class="logic-block">SIGNAL SCHEMA:
+{
+  id:          unique identifier
+  timestamp:   when detected
+  source:      where it came from
+  type:        "frustration" | "workaround" | "failed_product" | "constraint_shift" | "rising_behavior"
+  domain:      ["fintech", "health", "productivity", ...]
+  description: plain language summary of the signal
+  intensity:   0.0 - 1.0 (how strong is this trace?)
+  raw_data:    link or snippet of original source
+}</div>
+</div>
+
+<div class="flow-arrow">&#8595; accumulated signals over time &#8595;</div>
+
+<!-- LAYER 3 -->
+<div class="layer l3">
+  <div class="layer-header">
+    <div class="layer-number">3</div>
+    <div class="layer-title">Analyst Agent — "Pattern Finder"</div>
+  </div>
+  <p class="layer-desc">The brain. Runs periodically (daily/weekly), reads all recent signals, and looks for <strong>convergence</strong> — multiple independent signals pointing at the same unmet need. A single complaint is noise. Three different signal types pointing at the same domain is pressure.</p>
+  <div class="agents-grid">
+    <div class="agent-card full-width">
+      <div class="agent-name"><span class="agent-icon">&#129504;</span> Convergence Analyst</div>
+      <div class="agent-detail"><strong>Input:</strong> All signals from the past N days, grouped by domain</div>
+      <div class="agent-detail"><strong>Core prompt logic:</strong></div>
+      <div class="agent-detail prompt-block">You are analyzing signals of latent market demand.
+
+Here are the signals detected in the past 14 days:
+{signals}
+
+Your task:
+1. Group signals that point at the SAME underlying human need
+2. For each cluster, assess:
+   - What is the core unmet need?
+   - How many independent signal types converge? (more = stronger)
+   - Is there evidence of a constraint being removed? (timing matters)
+   - How intense is the pressure? (score 0-1)
+3. Only surface clusters with 3+ independent signals
+4. For each, state what you are UNCERTAIN about
+
+Output as structured JSON.</div>
+      <div class="agent-detail" style="margin-top: 8px;"><strong>Model:</strong> Use your strongest model here — this is where reasoning matters most</div>
+    </div>
+  </div>
+</div>
+
+<div class="flow-arrow">&#8595; pressure clusters with confidence scores &#8595;</div>
+
+<!-- LAYER 4 -->
+<div class="layer l4">
+  <div class="layer-header">
+    <div class="layer-number">4</div>
+    <div class="layer-title">Synthesizer Agent — "Briefing Writer"</div>
+  </div>
+  <p class="layer-desc">Translates the analyst's output into something you can act on. Writes you a brief that respects your time and tells you where to point your human empathy next.</p>
+  <div class="agents-grid">
+    <div class="agent-card full-width">
+      <div class="agent-name"><span class="agent-icon">&#128203;</span> Brief Generator</div>
+      <div class="agent-detail"><strong>Input:</strong> Pressure clusters from analyst</div>
+      <div class="agent-detail"><strong>Output example:</strong></div>
+      <div class="agent-detail prompt-block">WEEKLY PRESSURE BRIEF — Jan 27, 2025
+
+&#128308; HIGH PRESSURE: Home energy management
+   Signals: 5 (frustration + rising search + failed product + regulation shift)
+   Core need: Homeowners want to optimize energy costs but tools are too complex
+   Dam weakening: New smart meter API regulations in EU (Jan 15)
+   Failed attempt: "EnergyBuddy" shut down Dec 2024 — good idea, terrible UX
+   Suggested action: Talk to 5 homeowners who tried EnergyBuddy. Why did they churn?
+   Confidence: 0.75 | Uncertainty: Unclear if need is strong outside EU
+
+&#128992; MEDIUM PRESSURE: Freelancer tax prep
+   Signals: 3 (workaround + frustration + rising behavior)
+   Core need: Freelancers cobbling together spreadsheets for quarterly taxes
+   Suggested action: Lurk in r/freelance for a week, then interview 3 people
+   Confidence: 0.55 | Uncertainty: Many competitors already — is the gap real?
+
+&#128309; WATCHING: [emerging signals not yet clustered]</div>
+      <div class="agent-detail" style="margin-top: 8px;"><strong>Delivery:</strong> Email, Slack, dashboard — wherever you want it</div>
+    </div>
+  </div>
+</div>
+
+<div class="flow-arrow">&#8595; your turn &#8595;</div>
+
+<!-- LAYER 5 -->
+<div class="layer l5">
+  <div class="layer-header">
+    <div class="layer-number">5</div>
+    <div class="layer-title">You — "Empathy &amp; Judgment"</div>
+  </div>
+  <p class="layer-desc">You read the brief. You decide what's worth investigating. You go talk to real humans. Then you feed back what you learned — and the system gets smarter.</p>
+  <div class="agents-grid">
+    <div class="agent-card">
+      <div class="agent-name"><span class="agent-icon">&#128257;</span> Feedback Loop</div>
+      <div class="agent-detail"><strong>You tell the system:</strong> "The energy signal is real — I talked to 8 people and 6 described the same frustration"</div>
+      <div class="agent-detail"><strong>Or:</strong> "The freelancer tax thing is noise — people complain but won't pay for a solution"</div>
+      <div class="agent-detail"><strong>Effect:</strong> Your feedback adjusts signal weights, domain priorities, and the analyst's prompt context over time</div>
+    </div>
+    <div class="agent-card">
+      <div class="agent-name"><span class="agent-icon">&#127919;</span> Human Input Injection</div>
+      <div class="agent-detail"><strong>You can also:</strong> Add signals manually from your own conversations. "I talked to a dentist who said X" becomes a first-class signal in the store.</div>
+      <div class="agent-detail"><strong>This matters because:</strong> Your qualitative insights from 1 deep conversation can outweigh 1000 scraped data points</div>
+    </div>
+  </div>
+</div>
+
+<hr class="divider">
+
+<div class="principle-box">
+  <h3>Implementation: Keep It Simple to Start</h3>
+  <p><strong>Minimum viable version:</strong> 1 collector (Reddit + HN scraper), the signal store (SQLite), the analyst agent, and the brief sent to your email. You can build this in a weekend.</p>
+  <p><strong>LLM abstraction:</strong> Write one function: <code>llm_call(system_prompt, user_message, model_config)</code>. The model_config points to an API endpoint — Anthropic, OpenAI, a local Ollama instance, whatever. Every agent calls this same function. Swap models by changing config, not code.</p>
+  <p><strong>Orchestration:</strong> Simple cron jobs. Collectors run hourly/daily. Analyst runs daily/weekly. No need for complex agent frameworks initially — just Python scripts on a schedule.</p>
+  <p><strong>Scale later:</strong> Add more collectors, refine prompts based on your feedback loop, add a simple dashboard, tune which model each agent uses based on cost vs. quality tradeoffs.</p>
+</div>
+
+<p class="footer-note">The system doesn't create insight — it creates the conditions for your insight to be better aimed.</p>
+
+</div>
+</body>
+</html>
